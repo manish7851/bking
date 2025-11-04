@@ -233,7 +233,7 @@ function updateStatus(state, text) {
 
 updateStatus('connecting', 'Connecting...');
 
-let ws = new WebSocket('ws://103.90.84.153:8081');
+let ws = new WebSocket('ws://202.51.82.159:8081');
 
 ws.onopen = () => {
   updateStatus('connected', 'Connected');

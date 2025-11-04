@@ -5,7 +5,7 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 const TCP_PORT = 7711; // Port to listen for GPS device
-const LARAVEL_API = 'http://103.90.84.153:8081/api/bus/location/update-gps'; // GPS endpoint
+const LARAVEL_API = 'http://202.51.82.159:8081/api/bus/location/update-gps'; // GPS endpoint
 const API_KEY = process.env.GPS_TRACKING_API_KEY; // Get from .env file
 
 const server = createServer((socket) => {
