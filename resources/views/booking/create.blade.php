@@ -176,7 +176,7 @@
                             <div class="payment-methods mb-4">
                                 <h5>Select Payment Method</h5>
                                 <div class="payment-options">
-                                    <!-- <div class="payment-option" data-method="esewa">
+                                    <div class="payment-option" data-method="esewa">
                                         <div class="d-flex align-items-center">
                                             <input type="radio" name="payment_method_radio" id="esewa" value="esewa" checked>
                                             <label for="esewa" class="ms-2">
@@ -184,7 +184,7 @@
                                             </label>
                                         </div>
                                         <small class="text-muted">Redirect to eSewa for secure payment</small>
-                                    </div> -->
+                                    </div>
                                     <div class="payment-option" data-method="khalti">
                                         <div class="d-flex align-items-center">
                                             <input type="radio" name="payment_method_radio" id="khalti" value="khalti">
@@ -194,6 +194,15 @@
                                         </div>
                                         <small class="text-muted">Pay instantly using Khalti wallet</small>
                                     </div>
+                                    <!-- <div class="payment-option" data-method="esewa">
+                                        <div class="d-flex align-items-center">
+                                            <input type="radio" name="payment_method_radio_esewa" id="esewa" value="esewa">
+                                            <label for="esewa" class="ms-2">
+                                                <img src="https://khalti.com/static/images/logo/khalti-icon.svg" alt="Khalti Logo" class="me-2" style="height: 25px;">Pay with Esewa
+                                            </label>
+                                        </div>
+                                        <small class="text-muted">Pay with esewa</small>
+                                    </div> -->
                                 </div>
                             </div>                            <div class="mt-4">
                                 <button type="submit" id="book-btn" class="btn btn-primary btn-lg">

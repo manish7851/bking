@@ -169,7 +169,12 @@ class BookingController extends Controller
             $booking->save();
 
             session(['current_booking' => $booking]);
-
+            Log::info("payment initiation", [
+                'payment_method' => $payment_method,
+                'booking"' => $booking,
+                'customer' => $customer,
+                'route' => $route
+            ]);
             if ($payment_method === 'khalti') {
                 // $esewaService = new ESewaPaymentService();
                 // Set isUserBooking to true for user bookings, false for admin bookings
@@ -196,43 +201,83 @@ class BookingController extends Controller
             //     'redirect_url' => route('booking.confirmation', ['id' => $booking->id])
             // ]);
                if ($booking && $customer && $route) {
-            $data = [
-                'return_url' => 'http://localhost:8000/booking/confirmation/' . $booking['id'],
-                'website_url' => 'https://example.com/',
-                'amount' => $booking['price'] * 100,  // Convert to paisa
-                'purchase_order_id' => $booking['id'],
-                'purchase_order_name' => 'Booking for ' . $booking['bus_name'] . ' on ' . $route['trip_date'],
-                'customer_info' => [
-                    'name' => $customer['customer_name'],
-                    'email' => $customer['email'],
-                    'phone' => $customer['customer_contact']
-                ]
-            ];
+                $data = [
+                    'return_url' => 'http://localhost:8000/booking/confirmation/' . $booking['id'],
+                    'website_url' => 'https://example.com/',
+                    'amount' => $booking['price'] * 100,  // Convert to paisa
+                    'purchase_order_id' => $booking['id'],
+                    'purchase_order_name' => 'Booking for ' . $booking['bus_name'] . ' on ' . $route['trip_date'],
+                    'customer_info' => [
+                        'name' => $customer['customer_name'],
+                        'email' => $customer['email'],
+                        'phone' => $customer['customer_contact']
+                    ]
+                ];
 
-            // Make the POST request to Khalti API
-            $response = Http::withHeaders([
-                'Authorization' => 'key fe52945464b045df9ab15b77fb763f28',  // ⚠️ Replace with your actual test key
-                'Content-Type' => 'application/json',
-            ])->post('https://dev.khalti.com/api/v2/epayment/initiate/', $data);
+                // Make the POST request to Khalti API
+                $response = Http::withHeaders([
+                    'Authorization' => 'key fe52945464b045df9ab15b77fb763f28',  // ⚠️ Replace with your actual test key
+                    'Content-Type' => 'application/json',
+                ])->post('https://dev.khalti.com/api/v2/epayment/initiate/', $data);
 
-            // Handle the response
-            $responseData = $response->json();  // Decode JSON response
-            Log::info('Khalti payment initiation response', [
-                'response' => $responseData,
-                'booking_id' => $booking->id,
-                'amount' => $booking->price
-            ]);
-            if (isset($responseData['payment_url'])) {
-                $booking->update(['payment_status' => 'completed']);
-                // Redirect to Khalti payment page
-                return redirect($responseData['payment_url']);
-            } else {
-                $booking->update(['status' => 'pending']);
+                // Handle the response
+                $responseData = $response->json();  // Decode JSON response
+                Log::info('Khalti payment initiation response', [
+                    'response' => $responseData,
+                    'booking_id' => $booking->id,
+                    'amount' => $booking->price
+                ]);
+                if (isset($responseData['payment_url'])) {
+                    $booking->update(['payment_status' => 'completed']);
+                    // Redirect to Khalti payment page
+                    return redirect($responseData['payment_url']);
+                } else {
+                    $booking->update(['status' => 'pending']);
 
-                // Redirect to user dashboard if no redirect URL is provided
-                return redirect('/userdashboard');
-            }
-                
+                    // Redirect to user dashboard if no redirect URL is provided
+                    return redirect('/userdashboard');
+                }
+                }                
+            }  else if($payment_method === 'esewa') {
+                Log::info("Handling esewa payment");
+                if ($booking && $customer && $route) {
+                    $s = hash_hmac('sha256', 'Message', '8gBm/:&EnhH.1/q', true);
+                    $hmac_key = base64_encode($s); 
+                    
+                    $data = [
+                    "amount" => $booking['price'] * 100,
+                        "tax_amount" => 0,
+                        "total_amount" => $booking['price'] * 100,
+                        "transaction_uuid" => $booking['id'],
+                        "product_code" => 'Booking for ' . $booking['bus_name'] . ' on ' . $route['trip_date'],
+                        "product_service_charge" => 0,
+                        "product_delivery_charge" => 0,
+                        "success_url" => 'http://localhost:8000/booking/confirmation/' . $booking['id'],
+                        "failure_url" => "https://developer.esewa.com.np/failure",
+                        "signed_field_names" => "total_amount,transaction_uuid,product_code",
+                        "signature" => $hmac_key
+                    ];
+
+                    // Make the POST request to Khalti API
+                    $response = Http::withHeaders([
+                        // 'Authorization' => 'key fe52945464b045df9ab15b77fb763f28',  // ⚠️ Replace with your actual test key
+                        'Content-Type' => 'application/x-www-form-urlencoded',
+                    ])->post('https://rc-epay.esewa.com.np/api/epay/main/v2/form', $data);
+
+                    // Handle the response
+                    $responseData = $response->json();  // Decode JSON response
+                    Log::info("Esewa payment initiation response", [
+                        'response' => $responseData,
+                        'booking_id"' => $booking->id,
+                        'amount' => $booking->price,
+                    ]);
+                    if (isset($responseData['redirect_url'])) {
+                        // Redirect to Khalti payment page
+                        return redirect($responseData['redirect_url']);
+                    } else {
+                        // Redirect to user dashboard if no redirect URL is provided
+                        return redirect('/userdashboard');
+                    }
             } else {
                 $booking->update(['status' => 'error']);
                 // Handle invalid booking or customer data
@@ -613,7 +658,6 @@ try {
                 $customer = Customer::findOrFail(session('customer_id'));
                 $isLoggedIn = true;
             }
-
             return view('booking.create', compact('route', 'booked_seats', 'customer', 'isLoggedIn'));
         } catch (\Exception $e) {
             Log::error('User booking create error: ' . $e->getMessage());
@@ -685,9 +729,10 @@ try {
             $booking->destination = $route->destination;
             $booking->user_id = null;
             $booking->save();
+        $esewa = $request->input('payment_method_radio');
 
         // Check if the booking and customer information is valid
-        if ($booking && $customer && $route) {
+        if ($booking && $customer && $route && esewa == false) {
             $data = [
                 'return_url' => 'http://localhost:8000/booking/confirmation/' . $booking['id'],
                 'website_url' => 'https://example.com/',
@@ -716,7 +761,7 @@ try {
             } else {
                 // Redirect to user dashboard if no redirect URL is provided
                 return redirect('/userdashboard');
-            }
+            }   
         } else {
             // Handle invalid booking or customer data
             return redirect('/error')->with('error', 'Invalid booking or customer data.');
